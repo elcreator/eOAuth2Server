@@ -99,12 +99,13 @@ confidential_code = urllib.parse.parse_qs(urllib.parse.urlparse(headers["Locatio
 payload.update(client_id="demo-confidential", code=confidential_code)
 assert json.loads(request(token_endpoint, payload, status=401)[1])["error"] == "invalid_client"
 confidential = json.loads(request(token_endpoint, {**payload, "client_secret": "eoas-local-fixture-secret"})[1])
-write = json.loads(rpc("tools/call", {"name": "evo.write.content.update", "arguments": {
-    "id": 1, "fields": {"description": "Verified via eOpenAuthServer OAuth demo"},
-}}, confidential["access_token"])[1])
-assert write.get("result") and not write["result"].get("isError"), "Write tool failed"
+write = json.loads(rpc("tools/call", {"name": "evo.write.cache.clear", "arguments": {}},
+                       confidential["access_token"])[1])
+assert write.get("result", {}).get("structuredContent", {}).get("item") == {"cleared": True}, ("Write tool failed", write)
 basic = base64.b64encode(b"demo-confidential:eoas-local-fixture-secret").decode()
 rotated_confidential = json.loads(request(token_endpoint, {"grant_type": "refresh_token", "resource": resource,
     "refresh_token": confidential["refresh_token"]}, {"Authorization": "Basic " + basic})[1])
 rpc("tools/list", {}, rotated_confidential["access_token"])
-print("OAuth discovery, Evo login, consent, PKCE, MCP list/read/write, scope denial and refresh replay passed")
+request(server["revocation_endpoint"], {"token": rotated_confidential["refresh_token"]}, {"Authorization": "Basic " + basic})
+rpc("tools/list", {}, rotated_confidential["access_token"], status=401)
+print("OAuth discovery, Evo login, consent, PKCE, MCP list/read/cache clear, scope denial, refresh replay and revocation passed")

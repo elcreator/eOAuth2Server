@@ -1,5 +1,6 @@
 <?php
 
+use EvolutionCMS\eOpenAuthServer\Credentials;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -8,7 +9,11 @@ return new class extends Migration {
     public function up(): void
     {
         if (!Schema::hasTable('eoas_credentials')) {
-            Schema::create('eoas_credentials', static function (Blueprint $table): void {
+            $mysql = in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+            Schema::create('eoas_credentials', static function (Blueprint $table) use ($mysql): void {
+                if ($mysql) {
+                    $table->engine = 'InnoDB';
+                }
                 $table->char('digest', 64)->primary();
                 $table->char('family', 64)->index();
                 $table->string('kind', 12);
@@ -23,6 +28,8 @@ return new class extends Migration {
                 $table->unsignedBigInteger('revoked_at')->nullable();
             });
         }
+
+        Credentials::requireTransactionalStorage();
     }
 
     public function down(): void

@@ -9,7 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git unzip libzi
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN git clone --depth 1 --branch 3.5.12 https://github.com/evolution-cms/evolution.git /tmp/evo \
+RUN git init /tmp/evo \
+    && git -C /tmp/evo fetch --depth 1 https://github.com/evolution-cms/evolution.git 500d221e4f9a0a565043a08299270f95af4358f7 \
+    && git -C /tmp/evo checkout --detach FETCH_HEAD \
     && cp -a /tmp/evo/. /var/www/html/ \
     && rm -rf /tmp/evo \
     && cd /var/www/html/core \

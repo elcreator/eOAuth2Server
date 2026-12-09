@@ -5,7 +5,11 @@ cd /var/www/html
 if [[ ! -f core/config/database/connections/default.php ]]; then
     cp ht.access .htaccess
     sed -i '/^RewriteEngine On/a RewriteRule ^[.]well-known/oauth-authorization-server$ index.php [L,QSA]\nRewriteRule ^[.]well-known/oauth-protected-resource(?:/.*)?$ index.php [L,QSA]' .htaccess
-    (cd install && php cli-install.php --typeInstall=1 --databaseType=sqlite --database=evolution --tablePrefix=evo_ \
+    database=(--databaseType=sqlite)
+    if [[ -n ${EOAS_TEST_DB_HOST:-} ]]; then
+        database=(--databaseType=mysql --databaseServer="$EOAS_TEST_DB_HOST" --databaseUser=evolution --databasePassword=eoas-demo-db)
+    fi
+    (cd install && php cli-install.php --typeInstall=1 "${database[@]}" --database=evolution --tablePrefix=evo_ \
         --cmsAdmin=admin --cmsAdminEmail=admin@example.test --cmsPassword=eoas-demo-local --language=en \
         --removeInstall=y --skipComposer=y)
 fi

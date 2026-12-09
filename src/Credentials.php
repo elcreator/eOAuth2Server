@@ -12,6 +12,8 @@ final class Credentials
 
     public function code(array $grant, string $redirect, string $challenge): string
     {
+        self::requireTransactionalStorage();
+
         return $this->persist('code', $grant + [
             'family' => bin2hex(random_bytes(32)),
             'redirect_uri' => $redirect,
@@ -21,6 +23,8 @@ final class Credentials
 
     public function exchange(string $kind, string $secret, string $client, ?string $resource, ?string $redirect, ?string $verifier): array
     {
+        self::requireTransactionalStorage();
+
         $result = DB::transaction(function () use ($kind, $secret, $client, $resource, $redirect, $verifier): ?array {
             $digest = hash('sha256', $secret);
             $row = $this->lockFamilyFor($digest);
@@ -67,12 +71,18 @@ final class Credentials
 
     public function access(string $secret, string $resource): ?object
     {
-        return DB::table(self::TABLE)->where('digest', hash('sha256', $secret))->where('kind', 'access')
-            ->where('resource', $resource)->whereNull('revoked_at')->where('expires_at', '>', time())->first();
+        self::requireTransactionalStorage();
+
+        $row = DB::table(self::TABLE)->useWritePdo()->where('digest', hash('sha256', $secret))->where('kind', 'access')
+            ->whereNull('revoked_at')->where('expires_at', '>', time())->first();
+
+        return $row !== null && $row->resource === $resource ? $row : null;
     }
 
     public function revoke(string $secret, string $client): void
     {
+        self::requireTransactionalStorage();
+
         DB::transaction(function () use ($secret, $client): void {
             $row = $this->lockFamilyFor(hash('sha256', $secret));
             if ($row && hash_equals($row->client_id, $client)) {
@@ -89,6 +99,26 @@ final class Credentials
     {
         return $verifier !== null && preg_match('~^[A-Za-z0-9._\~-]{43,128}$~D', $verifier)
             && hash_equals($challenge, rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
+    }
+
+    public static function requireTransactionalStorage(): void
+    {
+        $connection = DB::connection();
+        if (!in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
+        $name = $connection->getTablePrefix() . self::TABLE;
+        $table = $connection->selectOne(
+            'SELECT ENGINE AS engine FROM information_schema.TABLES
+             WHERE BINARY TABLE_SCHEMA = BINARY DATABASE()
+               AND BINARY TABLE_NAME = BINARY IF(@@lower_case_table_names = 0, ?, LOWER(?))',
+            [$name, $name],
+            false,
+        );
+        if (strcasecmp($table->engine ?? '', 'InnoDB') !== 0) {
+            throw new \RuntimeException('OAuth requires the credentials table to exist and use InnoDB.');
+        }
     }
 
     private function revokeFamily(string $family): void
