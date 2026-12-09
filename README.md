@@ -47,4 +47,4 @@ Run the credential unit test with `EVO_CORE_AUTOLOAD` pointing at the demo insta
 
 ## License
 
-The repository retains its upstream [GPLv3 license](LICENSE). The contributed OAuth implementation is also available under [MIT](LICENSE-MIT).
+eOAuth2Server is licensed under the [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`).
