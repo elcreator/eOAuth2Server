@@ -14,6 +14,7 @@ permissions:
 
 env:
   # eMCP with OAuth support: evolution-cms/evo-mcp#19. Move both together when either PR changes.
+  # Keep in step with EMCP_REF in oauth-integration.yml.
   EMCP_REPOSITORY: elcreator/evo-mcp
   EMCP_REF: 8dcc934e0efa5de82969cdda50145584180808f8
 
