@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Keep in step with EMCP_REF in integration.yml.
+  EMCP_REPOSITORY: elcreator/evo-mcp
+  EMCP_REF: 8dcc934e0efa5de82969cdda50145584180808f8
+
 jobs:
   integration:
     runs-on: ubuntu-latest
@@ -35,7 +40,7 @@ jobs:
         run: |
           EMCP_SOURCE="$RUNNER_TEMP/emcp"
           git init "$EMCP_SOURCE"
-          git -C "$EMCP_SOURCE" fetch --depth=1 https://github.com/elcreator/evo-mcp.git 09a5b0566fc938cf8d4f796cc7c46d149599da6c
+          git -C "$EMCP_SOURCE" fetch --depth=1 "https://github.com/${EMCP_REPOSITORY}.git" "$EMCP_REF"
           git -C "$EMCP_SOURCE" checkout --detach FETCH_HEAD
           echo "EMCP_SOURCE=$EMCP_SOURCE" >> "$GITHUB_ENV"
       - name: Start Evo and its database
