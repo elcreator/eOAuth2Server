@@ -306,10 +306,10 @@ final class Controller
         return $uri !== null && preg_match('~^https?://[^/]+/.*[^/]/$~D', $uri) ? substr($uri, 0, -1) : $uri;
     }
 
-    /** Evo escapes QUERY_STRING for HTML, and its rewrite rule puts the route first as "q". */
+    /** Not QUERY_STRING: Evo escapes it for HTML, and its nginx rule repeats every parameter in it. */
     private static function rawQuery(Request $request): string
     {
-        $query = htmlspecialchars_decode((string)$request->server->get('QUERY_STRING', ''), ENT_QUOTES);
+        $query = explode('?', (string)$request->server->get('REQUEST_URI', ''), 2)[1] ?? '';
 
         return preg_replace('~^q=oauth/authorize/?(?:&|$)~D', '', $query);
     }
