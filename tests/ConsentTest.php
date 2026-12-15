@@ -210,6 +210,17 @@ $signIn(0);
 verify($send('POST', ['redirect_uri' => 'https://evil.example.test/cb'], ['decision' => 'sign_in'])->getStatusCode() === 400 && $_SESSION === [],
     'An invalid request is not remembered');
 
+// The approval protects a registered client from the clean-up of unused ones.
+$store = new ClientStore();
+$registered = $store->create('dcr', 'chatgpt', '', [$uri], ['none'])['client_id'];
+$row = $connection->table('eoas_clients')->where('client_id', $registered);
+$signIn(7);
+$value = $nonce($send('GET', ['client_id' => $registered]));
+verify((clone $row)->value('expires_at') !== null, 'A registration without an approval expires');
+verify(isset($returned($send('POST', ['client_id' => $registered], ['nonce' => $value, 'decision' => 'allow', 'scopes' => ['mcp:read']]))['code'])
+    && (clone $row)->value('expires_at') === null, 'An approved registration does not');
+$signIn(0);
+
 // Every text of the page comes from the language file.
 verify(fixedText('consent') === '· Evolution CMS', 'Text outside the language file: ' . fixedText('consent'));
 verify(!str_contains($html, 'eOpenAuthServer::') && str_contains($html, '<html lang="en">'), 'Translated page');
