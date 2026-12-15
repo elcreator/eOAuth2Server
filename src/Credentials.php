@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace EvolutionCMS\eOpenAuthServer;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class Credentials
 {
     private const TABLE = 'eoas_credentials';
+
+    private const KEEP_EXPIRED = 30 * 86400;
+    private const PURGE_BATCH = 500;
 
     public function code(array $grant, string $redirect, string $challenge): string
     {
@@ -66,7 +70,14 @@ final class Credentials
             ];
         }, 3);
 
-        return $result ?? throw new OAuthError('invalid_grant');
+        if ($result === null) {
+            throw new OAuthError('invalid_grant');
+        }
+        if ($kind === 'code') {
+            $this->purgeExpired();
+        }
+
+        return $result;
     }
 
     public function access(string $secret, string $resource): ?object
@@ -76,7 +87,62 @@ final class Credentials
         $row = DB::table(self::TABLE)->useWritePdo()->where('digest', hash('sha256', $secret))->where('kind', 'access')
             ->whereNull('revoked_at')->where('expires_at', '>', time())->first();
 
-        return $row !== null && $row->resource === $resource ? $row : null;
+        if ($row === null || $row->resource !== $resource) {
+            return null;
+        }
+        $this->touch($row);
+
+        return $row;
+    }
+
+    /** Connections of a manager that can still be used, keyed by family. */
+    public function connections(int $userId): array
+    {
+        self::requireTransactionalStorage();
+
+        $connections = [];
+        foreach ($this->live()->where('user_id', $userId)->get() as $row) {
+            $connections[$row->family]['expires_at'] = max($connections[$row->family]['expires_at'] ?? 0, (int)$row->expires_at);
+        }
+        // Grouped here, since MySQL and SQLite disagree about grouping by text columns.
+        $rows = $connections === [] ? [] : DB::table(self::TABLE)->useWritePdo()->whereIn('family', array_keys($connections))
+            ->where(static fn(Builder $query) => $query->where('kind', 'code')->orWhereNotNull('last_used_at'))->get();
+        foreach ($rows as $row) {
+            $connection = &$connections[$row->family];
+            $connection['last_used_at'] = max($connection['last_used_at'] ?? null, $row->last_used_at === null ? null : (int)$row->last_used_at);
+            if ($row->kind === 'code') {
+                $connection += [
+                    'client_id' => $row->client_id,
+                    'resource' => $row->resource,
+                    'scopes' => explode(' ', $row->scopes),
+                    'redirect_uri' => $row->redirect_uri,
+                    // Rows from before the creation time was stored still have the time of the code exchange.
+                    'connected_at' => (int)($row->created_at ?? $row->used_at),
+                ];
+            }
+            unset($connection);
+        }
+
+        return array_filter($connections, static fn(array $connection): bool => isset($connection['client_id']));
+    }
+
+    /** Ends a connection of this manager. False means that there was nothing to end. */
+    public function revokeConnection(int $userId, string $family): bool
+    {
+        self::requireTransactionalStorage();
+        if (!preg_match('~^[a-f0-9]{64}$~D', $family)) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($userId, $family): bool {
+            $root = $this->lockRoot($family);
+            if ($root === null || (int)$root->user_id !== $userId || !$this->live()->where('family', $family)->exists()) {
+                return false;
+            }
+            $this->revokeFamily($family);
+
+            return true;
+        }, 3);
     }
 
     public function revoke(string $secret, string $client): void
@@ -123,6 +189,46 @@ final class Credentials
         }
     }
 
+    /** Tokens that still work: a used refresh token does not. */
+    private function live(): Builder
+    {
+        return DB::table(self::TABLE)->useWritePdo()->whereIn('kind', ['access', 'refresh'])
+            ->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', time());
+    }
+
+    /** Remembers the last use, at most once a minute. A failed write must not refuse a valid token. */
+    private function touch(object $row): void
+    {
+        $now = time();
+        $before = $now - 60;
+        if (($row->last_used_at ?? 0) > $before) {
+            return;
+        }
+        try {
+            DB::table(self::TABLE)->where('digest', $row->digest)
+                ->where(static fn(Builder $query) => $query->whereNull('last_used_at')->orWhere('last_used_at', '<=', $before))
+                ->update(['last_used_at' => $now]);
+        } catch (\Throwable) {
+        }
+    }
+
+    /** Runs after the exchange is committed, so that a failure cannot undo it. */
+    private function purgeExpired(): void
+    {
+        try {
+            $digests = DB::table(self::TABLE . ' as old')->useWritePdo()->where('old.expires_at', '<=', time() - self::KEEP_EXPIRED)
+                // The code row is the root of a connection and stays as long as the connection has other rows.
+                ->where(static fn(Builder $query) => $query->where('old.kind', '<>', 'code')
+                    ->orWhereNotExists(static fn(Builder $other) => $other->from(self::TABLE . ' as other')
+                        ->whereColumn('other.family', 'old.family')->where('other.kind', '<>', 'code')))
+                ->limit(self::PURGE_BATCH)->pluck('old.digest')->all();
+            if ($digests !== []) {
+                DB::table(self::TABLE)->whereIn('digest', $digests)->delete();
+            }
+        } catch (\Throwable) {
+        }
+    }
+
     private function revokeFamily(string $family): void
     {
         DB::table(self::TABLE)->where('family', $family)->whereNull('revoked_at')->update(['revoked_at' => time()]);
@@ -135,10 +241,14 @@ final class Credentials
             return null;
         }
 
-        // Refresh and revocation serialize on the original code row.
-        $root = DB::table(self::TABLE)->where('family', $family)->where('kind', 'code')->lockForUpdate()->first();
+        return $this->lockRoot($family) === null ? null
+            : DB::table(self::TABLE)->where('digest', $digest)->lockForUpdate()->first();
+    }
 
-        return $root === null ? null : DB::table(self::TABLE)->where('digest', $digest)->lockForUpdate()->first();
+    /** Refresh and revocation serialize on the original code row. */
+    private function lockRoot(string $family): ?object
+    {
+        return DB::table(self::TABLE)->where('family', $family)->where('kind', 'code')->lockForUpdate()->first();
     }
 
     private function persist(string $kind, array $values, int $ttl): string
@@ -147,6 +257,7 @@ final class Credentials
         DB::table(self::TABLE)->insert($values + [
             'digest' => hash('sha256', $secret),
             'kind' => $kind,
+            'created_at' => time(),
             'expires_at' => time() + $ttl,
         ]);
 
