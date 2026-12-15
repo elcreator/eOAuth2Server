@@ -16,7 +16,7 @@ env:
   # eMCP with the OAuth bridge (EM02 branch). Move both together when either PR changes.
   # Keep in step with EMCP_REF in oauth-integration.yml.
   EMCP_REPOSITORY: evolution-cms/evo-mcp
-  EMCP_REF: 7f77cc4b171382dc1d5dbc5fec4e070e8e1fbd8f
+  EMCP_REF: f22863ceb609a2ac4040064074c8f92a9cf0de9f
 
 jobs:
   stand:
