@@ -84,7 +84,7 @@ final class Controller
         }
 
         $state = $this->field($params, 'state', 2048);
-        $resourceUri = $this->field($params, 'resource', 2048);
+        $resourceUri = $this->canonicalResource($this->field($params, 'resource', 2048));
         $path = $resourceUri !== null && str_starts_with($resourceUri, $issuer . '/')
             ? substr($resourceUri, strlen($issuer)) : '';
         $resource = $this->resources->find($path);
@@ -199,7 +199,7 @@ final class Controller
             }
 
             $tokens = $this->credentials->exchange(
-                $kind, $secret, $client, $this->field($params, 'resource', 2048),
+                $kind, $secret, $client, $this->canonicalResource($this->field($params, 'resource', 2048)),
                 $this->field($params, 'redirect_uri', 2000), $this->field($params, 'code_verifier', 128), $owner,
             );
             if ($kind === 'code') {
@@ -295,6 +295,12 @@ final class Controller
         $value = $params[$key] ?? null;
 
         return is_string($value) && $value !== '' && strlen($value) <= $maxLength ? $value : null;
+    }
+
+    /** A site that ends its addresses with a slash makes clients send one; the metadata names the address without it. */
+    private function canonicalResource(?string $uri): ?string
+    {
+        return $uri !== null && preg_match('~^https?://[^/]+/.*[^/]/$~D', $uri) ? substr($uri, 0, -1) : $uri;
     }
 
     private function repeatedResource(string $encoded): bool
