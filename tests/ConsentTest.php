@@ -216,9 +216,9 @@ $registered = $store->create('dcr', 'chatgpt', '', [$uri], ['none'])['client_id'
 $row = $connection->table('eoas_clients')->where('client_id', $registered);
 $signIn(7);
 $value = $nonce($send('GET', ['client_id' => $registered]));
-verify((clone $row)->value('expires_at') !== null, 'A registration without an approval expires');
+(clone $row)->update(['expires_at' => time() + 5]);
 verify(isset($returned($send('POST', ['client_id' => $registered], ['nonce' => $value, 'decision' => 'allow', 'scopes' => ['mcp:read']]))['code'])
-    && (clone $row)->value('expires_at') === null, 'An approved registration does not');
+    && (clone $row)->value('expires_at') >= time() + 300, 'An approved registration outlives the code');
 $signIn(0);
 
 // Every text of the page comes from the language file.
