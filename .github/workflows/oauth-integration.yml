@@ -12,7 +12,7 @@ permissions:
 env:
   # Keep in step with EMCP_REF in integration.yml.
   EMCP_REPOSITORY: evolution-cms/evo-mcp
-  EMCP_REF: f22863ceb609a2ac4040064074c8f92a9cf0de9f
+  EMCP_REF: f7b93eb85df013477431299202d52a116f2f2f3b
 
 jobs:
   integration:
