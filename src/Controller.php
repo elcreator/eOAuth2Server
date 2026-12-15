@@ -147,6 +147,9 @@ final class Controller
                 return $this->page(['error' => __('eOpenAuthServer::global.consent.error_scope')], 400);
             }
             if ($chosen !== []) {
+                if (!$this->clients->keep($clientId)) {
+                    return $this->page(['error' => __('eOpenAuthServer::global.consent.error_client')], 400);
+                }
                 $code = $this->credentials->code([
                     'client_id' => $clientId,
                     'user_id' => $userId,
