@@ -60,6 +60,12 @@ final class ClientRegistry
             ['client_secret_basic', 'client_secret_post']);
     }
 
+    /** Call before issuing a code, so that an unused registration cannot expire during the exchange. */
+    public function keep(string $id): bool
+    {
+        return array_key_exists($id, self::configured()) || $this->store->keep($id);
+    }
+
     public function markUsed(string $id): void
     {
         if (!array_key_exists($id, self::configured())) {
