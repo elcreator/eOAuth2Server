@@ -22,6 +22,7 @@ final class eOpenAuthServerServiceProvider extends ServiceProvider
     {
         $root = dirname(__DIR__);
         $this->loadMigrationsFrom($root . '/database/migrations');
+        $this->loadTranslationsFrom($root . '/lang', 'eOpenAuthServer');
         $this->loadViewsFrom($root . '/views', 'eOpenAuthServer');
         Route::get('/.well-known/oauth-authorization-server', [Controller::class, 'metadata']);
         Route::get('/.well-known/oauth-protected-resource/{path}', [Controller::class, 'resource'])->where('path', '.+');

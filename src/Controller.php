@@ -62,9 +62,10 @@ final class Controller
     public function authorize(Request $request): Response
     {
         $issuer = $this->checkIssuer($request);
+        ManagerLocale::apply();
         $params = $request->query();
         if (is_string($params['client_id'] ?? null) && strlen($params['client_id']) > ClientStore::MAX_ID_LENGTH) {
-            return $this->page(['error' => 'The client ID is longer than ' . ClientStore::MAX_ID_LENGTH . ' characters.'], 400);
+            return $this->page(['error' => __('eOpenAuthServer::global.consent.error_client_id_length', ['max' => ClientStore::MAX_ID_LENGTH])], 400);
         }
         $clientId = $this->field($params, 'client_id', ClientStore::MAX_ID_LENGTH);
         $redirect = $this->field($params, 'redirect_uri', 2000);
@@ -74,12 +75,12 @@ final class Controller
             }
         } catch (OAuthError $error) {
             return $this->page(['error' => $error->status === 429
-                ? 'Too many requests. Try again in a minute.'
-                : 'The app\'s client metadata document could not be loaded or is not valid. Try again in a minute.'], $error->status);
+                ? __('eOpenAuthServer::global.consent.error_too_many')
+                : __('eOpenAuthServer::global.consent.error_document')], $error->status);
         }
         $client = $clientId === null ? null : $this->clients->find($clientId);
         if ($client === null || $redirect === null || !$this->clients->allowsRedirect($client, $redirect)) {
-            return $this->page(['error' => 'The client or callback URL is not registered.'], 400);
+            return $this->page(['error' => __('eOpenAuthServer::global.consent.error_client')], 400);
         }
 
         $state = $this->field($params, 'state', 2048);
@@ -136,14 +137,14 @@ final class Controller
             $nonce = $form['nonce'] ?? null;
             if (!is_array($pending) || !is_string($nonce) || $pending['user'] !== $userId
                 || $pending['expires'] <= time() || !hash_equals($pending['nonce'], $nonce)) {
-                return $this->page(['error' => 'This approval expired. Reload the request to continue.'], 400);
+                return $this->page(['error' => __('eOpenAuthServer::global.consent.error_expired')], 400);
             }
             if (($form['decision'] ?? null) !== 'allow') {
                 return $this->callback($redirect, $issuer, $state, ['error' => 'access_denied']);
             }
             $chosen = $form['scopes'] ?? [];
             if (!is_array($chosen) || array_filter($chosen, static fn(mixed $scope): bool => !is_string($scope) || !isset($available[$scope]))) {
-                return $this->page(['error' => 'A chosen permission is not available to your account. Reload the request to continue.'], 400);
+                return $this->page(['error' => __('eOpenAuthServer::global.consent.error_scope')], 400);
             }
             if ($chosen !== []) {
                 $code = $this->credentials->code([
