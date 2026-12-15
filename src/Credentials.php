@@ -10,6 +10,10 @@ final class Credentials
 {
     private const TABLE = 'eoas_credentials';
 
+    public function __construct(private readonly ClientRegistry $clients = new ClientRegistry())
+    {
+    }
+
     public function code(array $grant, string $redirect, string $challenge): string
     {
         self::requireTransactionalStorage();
@@ -69,6 +73,7 @@ final class Credentials
         return $result ?? throw new OAuthError('invalid_grant');
     }
 
+    /** Null also while the client is unknown or its application is disabled. */
     public function access(string $secret, string $resource): ?object
     {
         self::requireTransactionalStorage();
@@ -76,7 +81,7 @@ final class Credentials
         $row = DB::table(self::TABLE)->useWritePdo()->where('digest', hash('sha256', $secret))->where('kind', 'access')
             ->whereNull('revoked_at')->where('expires_at', '>', time())->first();
 
-        return $row !== null && $row->resource === $resource ? $row : null;
+        return $row !== null && $row->resource === $resource && $this->clients->find($row->client_id) !== null ? $row : null;
     }
 
     public function revoke(string $secret, string $client): void

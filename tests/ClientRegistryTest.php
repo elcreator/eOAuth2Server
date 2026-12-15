@@ -5,6 +5,7 @@ declare(strict_types=1);
 use EvolutionCMS\eOpenAuthServer\AppCatalog;
 use EvolutionCMS\eOpenAuthServer\ClientRegistry;
 use EvolutionCMS\eOpenAuthServer\ClientStore;
+use EvolutionCMS\eOpenAuthServer\Credentials;
 
 require __DIR__ . '/bootstrap.php';
 
@@ -42,9 +43,18 @@ $foreign = $store->create('dcr', 'chatgpt', '', ['https://evil.example.test/cb']
 verify(!$clients->allowsRedirect($clients->find($foreign['client_id']), 'https://evil.example.test/cb'),
     'A stored callback still has to belong to the application');
 
+migrate('2026_12_09_000001_create_eoas_credentials');
+$credentials = new Credentials();
+$resource = 'https://site.example.test/mcp/content';
+$code = $credentials->code(['client_id' => $public['client_id'], 'user_id' => 7, 'resource' => $resource, 'scopes' => 'mcp:read'],
+    $uri, 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+$token = $credentials->exchange('code', $code, $public['client_id'], $resource, $uri, 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')['access_token'];
+verify($credentials->access($token, $resource) !== null, 'Token of an enabled application');
 $apps->setEnabled('chatgpt', false);
 verify($clients->find($public['client_id']) === null, 'Client of a disabled application');
+verify($credentials->access($token, $resource) === null, 'Disabling an application stops issued access tokens');
 $apps->setEnabled('chatgpt', true);
+verify($credentials->access($token, $resource) !== null, 'Enabling it again restores them');
 verify($clients->find($public['client_id']) !== null, 'Client returns with its application');
 
 $loopback = $store->create('dcr', 'github', '', ['http://127.0.0.1:33418/'], ['none']);
