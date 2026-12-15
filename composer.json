@@ -20,7 +20,8 @@
       "php tests/ClientRegistryTest.php",
       "php tests/ConnectionsTest.php",
       "php tests/ConsentTest.php",
-      "php tests/CredentialsTest.php"
+      "php tests/CredentialsTest.php",
+      "php tests/ManualClientsTest.php"
     ]
   },
   "extra": {

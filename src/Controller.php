@@ -116,6 +116,9 @@ final class Controller
             return $this->page(['client' => $client['name'], 'signIn' => true], 200, $manager);
         }
         SignInReturn::forget();
+        if (!ClientRegistry::allowsUser($client, $userId)) {
+            return $this->callback($redirect, $issuer, $state, ['error' => 'access_denied']);
+        }
         // The manager chooses among everything the account may grant; what the client asked for is only marked.
         $available = array_intersect_key($resource['scopes'], array_flip(($resource['allowedScopes'])($userId)));
         if ($available === []) {
@@ -181,7 +184,7 @@ final class Controller
         $this->checkIssuer($request);
 
         try {
-            $client = $this->authenticate($request);
+            $client = $this->authenticate($request, $owner);
             $params = $request->request->all();
             $kind = match ($params['grant_type'] ?? null) {
                 'authorization_code' => 'code',
@@ -196,7 +199,7 @@ final class Controller
 
             $tokens = $this->credentials->exchange(
                 $kind, $secret, $client, $this->field($params, 'resource', 2048),
-                $this->field($params, 'redirect_uri', 2000), $this->field($params, 'code_verifier', 128),
+                $this->field($params, 'redirect_uri', 2000), $this->field($params, 'code_verifier', 128), $owner,
             );
             if ($kind === 'code') {
                 $this->clients->markUsed($client);
@@ -240,7 +243,8 @@ final class Controller
         }
     }
 
-    private function authenticate(Request $request): string
+    /** Returns the client ID; $owner becomes the only manager who may use the client, or null. */
+    private function authenticate(Request $request, ?int &$owner = null): string
     {
         if ($request->getContentTypeFormat() !== 'form') {
             throw new OAuthError('invalid_request');
@@ -271,6 +275,7 @@ final class Controller
             || ($method !== 'none' && !password_verify((string)$secret, $client['secret_hash']))) {
             throw new OAuthError('invalid_client', 401);
         }
+        $owner = $client['owner'];
 
         return $id;
     }

@@ -47,6 +47,19 @@ $connections->revokeForUser($userId, $family);  // false if this manager has no 
 
 An entry has `family`, `client_id`, `app` (null for a client from the site configuration or a removed one), `app_name`, `host`, `resource`, `scopes`, `connected_at`, `last_used_at` (null if never used) and `expires_at`. Times are Unix timestamps. Connections of a disabled application are listed too.
 
+## Manual clients
+
+Some applications ask for a client ID and a secret instead of registering themselves. A manager creates such a client for personal use, like a token. Only its owner can approve access through it; any other manager gets `access_denied`, and codes and refresh tokens are checked against the owner again.
+
+```php
+$clients = app(\EvolutionCMS\eOpenAuthServer\ManualClients::class);
+$clients->createForUser($userId, 'gemini');          // client_id, client_secret, created_at
+$clients->forUser($userId);                          // list of arrays, newest first, without secrets
+$clients->deleteForUser($userId, $clientId);         // also ends its connections; false if it is not this manager's client
+```
+
+`createForUser` also takes a list of callbacks and a name. Without callbacks it uses the exact ones of the application; an application that only has callbacks with a variable segment needs the callback from the chat. Invalid input throws `InvalidInput` with the public properties `field` (`user`, `app`, `name` or `redirect_uris`) and `reason`. The secret is returned once and only its hash is stored. An entry of the list has `client_id`, `user_id`, `app`, `app_name`, `enabled`, `name`, `redirect_uris`, `created_at` and `last_used_at`.
+
 ## Connect ChatGPT Web
 
 ChatGPT Web remains unverified until a predefined client completes the flow on a publicly reachable HTTPS staging site.
