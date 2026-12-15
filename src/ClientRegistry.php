@@ -6,17 +6,83 @@ namespace EvolutionCMS\eOpenAuthServer;
 
 final class ClientRegistry
 {
+    public const AUTH_METHODS = ['none', 'client_secret_basic', 'client_secret_post'];
+
+    public function __construct(
+        private readonly AppCatalog $apps = new AppCatalog(),
+        private readonly ClientStore $store = new ClientStore(),
+    ) {
+    }
+
+    /** Never uses the network: resource servers call this on every request. */
     public function find(string $id): ?array
     {
+        $clients = self::configured();
+        // A configured id never falls through to the database, even if its entry is invalid.
+        if (array_key_exists($id, $clients)) {
+            $client = self::validated($clients[$id]);
+
+            return $client === null ? null : ['app' => null] + $client;
+        }
+
+        $client = $this->store->find($id);
+        $app = $client === null ? null : $this->apps->find($client['app_key']);
+
+        // "name" is the allowlisted one; "client_name" is what the client calls itself.
+        return $app === null ? null : self::validated(['name' => $app['name'], 'app' => $app] + $client);
+    }
+
+    /**
+     * Creates a confidential client for an application. Without explicit callbacks it gets the exact ones of the application.
+     * The returned secret is not stored and cannot be shown again.
+     */
+    public function createManual(string $appKey, array $redirectUris = [], string $name = ''): array
+    {
+        $app = $this->apps->find($appKey) ?? throw new InvalidInput('app', 'unknown');
+        $name = trim($name);
+        if (!preg_match('~^\P{C}{0,100}$~Du', $name)) {
+            throw new InvalidInput('name', 'invalid');
+        }
+        if ($redirectUris === []) {
+            $redirectUris = array_values(array_filter($app['callbacks'],
+                static fn(string $callback): bool => CallbackPattern::parse($callback)?->isExact() ?? false));
+            if ($redirectUris === []) {
+                throw new InvalidInput('redirect_uris', 'required');
+            }
+        }
+        foreach ($redirectUris as $uri) {
+            if (!is_string($uri) || !AppCatalog::owns($app, $uri)) {
+                throw new InvalidInput('redirect_uris', 'invalid');
+            }
+        }
+
+        return $this->store->create('manual', $app['key'], $name, array_values(array_unique($redirectUris)),
+            ['client_secret_basic', 'client_secret_post']);
+    }
+
+    public function markUsed(string $id): void
+    {
+        if (!array_key_exists($id, self::configured())) {
+            $this->store->markUsed($id);
+        }
+    }
+
+    private static function configured(): array
+    {
         $clients = config('cms.settings.eOpenAuthServer.clients', []);
-        $client = is_array($clients) ? ($clients[$id] ?? null) : null;
+
+        return is_array($clients) ? $clients : [];
+    }
+
+    private static function validated(mixed $client): ?array
+    {
         if (!is_array($client) || !is_string($client['name'] ?? null) || !is_array($client['redirect_uris'] ?? null)) {
             return null;
         }
 
         $methods = $client['auth_methods'] ?? [$client['auth_method'] ?? 'none'];
         if (!is_array($methods) || $methods === [] || array_filter($methods, static fn($method): bool => !is_string($method))
-            || array_diff($methods, ['none', 'client_secret_basic', 'client_secret_post'])) {
+            || array_diff($methods, self::AUTH_METHODS)) {
             return null;
         }
         if (in_array('none', $methods, true) ? $methods !== ['none']
@@ -29,6 +95,10 @@ final class ClientRegistry
 
     public function allowsRedirect(array $client, string $uri): bool
     {
+        if (isset($client['app'])) {
+            return in_array($uri, $client['redirect_uris'], true) && AppCatalog::owns($client['app'], $uri);
+        }
+
         $parts = parse_url($uri);
 
         return is_array($parts)
