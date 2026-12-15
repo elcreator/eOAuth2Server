@@ -107,7 +107,7 @@ final class Controller
         $signIn = ($request->request->all()['decision'] ?? null) === 'sign_in';
         $userId = !empty($_SESSION['mgrValidated']) ? (int)($_SESSION['mgrInternalKey'] ?? 0) : 0;
         if ($userId < 1) {
-            $manager = defined('EVO_MANAGER_URL') ? EVO_MANAGER_URL : '/manager/';
+            $manager = ManagerUrl::to();
             if ($signIn) {
                 SignInReturn::remember($rawQuery);
 

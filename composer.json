@@ -13,6 +13,7 @@
   },
   "scripts": {
     "test": [
+      "php tests/AccessPageTest.php",
       "php tests/AppCatalogTest.php",
       "php tests/ClientDocumentFetcherTest.php",
       "php tests/ClientDocumentsTest.php",

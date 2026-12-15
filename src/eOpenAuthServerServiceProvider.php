@@ -33,6 +33,17 @@ final class eOpenAuthServerServiceProvider extends ServiceProvider
         Route::post('/oauth/token', [Controller::class, 'token']);
         Route::post('/oauth/revoke', [Controller::class, 'revoke']);
         Route::post('/oauth/register', [Controller::class, 'register']);
+        if (!Route::hasMiddlewareGroup('mgr')) {
+            Route::middlewareGroup('mgr', config('app.middleware.mgr', []));
+        }
+        Route::middleware('mgr')->prefix(AccessController::PATH)->group(static function (): void {
+            Route::get('/', [AccessController::class, 'index']);
+            Route::post('/', [AccessController::class, 'save']);
+            Route::post('/apps', [AccessController::class, 'add']);
+            Route::post('/apps/remove', [AccessController::class, 'remove']);
+            Route::post('/clients/remove', [AccessController::class, 'removeClient']);
+        });
+        Event::listen('evolution.OnManagerMenuPrerender', ManagerMenu::add(...));
         // The manager's start page, which the login opens. Its tree uses the same event, but always names an action.
         Event::listen('evolution.OnManagerPreFrameLoader', function (array $params): void {
             $url = ($params['action'] ?? null) === null ? SignInReturn::take($this->app->make(Issuer::class)->origin()) : null;

@@ -9,6 +9,17 @@ This implementation supports predefined clients, client ID metadata documents an
 
 On MySQL and MariaDB the tables require InnoDB. The migrations explicitly select it, and OAuth operations stop if the credentials table uses another engine. If a pre-release installation already has a table on another engine, ask the database administrator to convert it to InnoDB before rerunning the migration.
 
+## Manager page
+
+**Tools → OAuth access** in the manager needs the `settings` permission. It shows:
+
+- whether `issuer` is set and matches the address of the site, and whether the discovery addresses answer. The browser of the administrator makes this check, not the server. The page also has the rewrite rules for Apache and nginx.
+- the resource addresses to paste into a chat.
+- the applications with a switch for each. Custom applications can be added and deleted.
+- the manual clients of all managers, which can be deleted.
+
+The issuer itself is only set in the configuration file. Every change is written to the system event log.
+
 ## Applications and dynamic registration
 
 A chat can register itself at `POST /oauth/register` ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)) when all its callback URLs belong to one enabled application. ChatGPT, Claude, Google Gemini, Perplexity, Grok, Microsoft Copilot, GitHub Copilot (VS Code) and Mistral Le Chat are built in and enabled by default. Any other callback is refused.
