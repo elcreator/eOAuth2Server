@@ -104,9 +104,13 @@ verify($refresh($tokens)->getStatusCode() === 401 && (new ClientRegistry())->fin
 $apps->setEnabled('chatgpt', true);
 verify($refresh($tokens)->getStatusCode() === 200, 'Tokens work again once the application is enabled');
 
+$approved = $register(['redirect_uris' => [$uri]])->getData(true)['client_id'];
 $connection->table('eoas_clients')->whereNotNull('expires_at')->update(['expires_at' => time() - 1]);
+verify((new ClientRegistry())->keep($approved), 'An approved client is kept');
 $register(['redirect_uris' => [$uri]]);
 $left = $connection->table('eoas_clients')->pluck('client_id')->all();
-verify(count($left) === 2 && in_array($id, $left, true), 'Registration purges expired unused clients');
+verify(count($left) === 3 && in_array($id, $left, true), 'Registration purges expired unused clients');
+verify(in_array($approved, $left, true), 'A registration does not expire between the approval and the code exchange');
+verify(!(new ClientRegistry())->keep('purged'), 'A purged client gets no code');
 
 echo "Client registration tests passed\n";

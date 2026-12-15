@@ -128,6 +128,9 @@ final class Controller
                 return $this->callback($redirect, $issuer, $state, ['error' => 'access_denied']);
             }
 
+            if (!$this->clients->keep($clientId)) {
+                return $this->page(['error' => 'The client or callback URL is not registered.'], 400);
+            }
             $code = $this->credentials->code([
                 'client_id' => $clientId,
                 'user_id' => $userId,

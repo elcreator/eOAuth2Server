@@ -70,6 +70,12 @@ final class ClientRegistry
         return array_key_exists($id, self::configured());
     }
 
+    /** Call before issuing a code, so that an unused registration cannot expire during the exchange. */
+    public function keep(string $id): bool
+    {
+        return array_key_exists($id, self::configured()) || $this->store->keep($id);
+    }
+
     public function markUsed(string $id): void
     {
         if (!self::isConfigured($id)) {
