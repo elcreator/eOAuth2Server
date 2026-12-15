@@ -107,6 +107,12 @@ verify($refresh($tokens)->getStatusCode() === 200, 'Tokens work again once the a
 $approved = $register(['redirect_uris' => [$uri]])->getData(true)['client_id'];
 $connection->table('eoas_clients')->whereNotNull('expires_at')->update(['expires_at' => time() - 1]);
 verify((new ClientRegistry())->keep($approved), 'An approved client is kept');
+$expiry = $connection->table('eoas_clients')->where('client_id', $approved);
+verify(abs((clone $expiry)->value('expires_at') - time() - 900) <= 5, 'but only for the code exchange');
+(clone $expiry)->update(['expires_at' => time() + 7200]);
+(new ClientRegistry())->keep($approved);
+verify((clone $expiry)->value('expires_at') > time() + 7000, 'An approval never shortens the time');
+verify((new ClientRegistry())->keep($id) && $connection->table('eoas_clients')->where('client_id', $id)->value('expires_at') === null, 'A used client stays permanent');
 $register(['redirect_uris' => [$uri]]);
 $left = $connection->table('eoas_clients')->pluck('client_id')->all();
 verify(count($left) === 3 && in_array($id, $left, true), 'Registration purges expired unused clients');
