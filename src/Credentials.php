@@ -77,9 +77,7 @@ final class Credentials
         if ($result === null) {
             throw new OAuthError('invalid_grant');
         }
-        if ($kind === 'code') {
-            $this->purgeExpired();
-        }
+        $this->purgeExpired();
 
         return $result;
     }
@@ -221,14 +219,21 @@ final class Credentials
     private function purgeExpired(): void
     {
         try {
-            $digests = DB::table(self::TABLE . ' as old')->useWritePdo()->where('old.expires_at', '<=', time() - self::KEEP_EXPIRED)
+            $old = DB::table(self::TABLE . ' as old')->useWritePdo()->where('old.expires_at', '<=', time() - self::KEEP_EXPIRED)
                 // The code row is the root of a connection and stays as long as the connection has other rows.
                 ->where(static fn(Builder $query) => $query->where('old.kind', '<>', 'code')
                     ->orWhereNotExists(static fn(Builder $other) => $other->from(self::TABLE . ' as other')
                         ->whereColumn('other.family', 'old.family')->where('other.kind', '<>', 'code')))
-                ->limit(self::PURGE_BATCH)->pluck('old.digest')->all();
-            if ($digests !== []) {
-                DB::table(self::TABLE)->whereIn('digest', $digests)->delete();
+                ->limit(self::PURGE_BATCH)->get(['old.digest', 'old.family', 'old.last_used_at']);
+            // A connection that goes on must still show when it was last used.
+            foreach ($old->whereNotNull('last_used_at')->groupBy('family') as $family => $rows) {
+                $used = (int)$rows->max('last_used_at');
+                DB::table(self::TABLE)->where('family', (string)$family)->where('kind', 'code')
+                    ->where(static fn(Builder $query) => $query->whereNull('last_used_at')->orWhere('last_used_at', '<', $used))
+                    ->update(['last_used_at' => $used]);
+            }
+            if ($old->isNotEmpty()) {
+                DB::table(self::TABLE)->whereIn('digest', $old->pluck('digest')->all())->delete();
             }
         } catch (\Throwable) {
         }

@@ -78,6 +78,15 @@ $refresh($second);
 rejects(fn() => $refresh($second), 'invalid_grant', 'Replay');
 verify($connections->forUser(7) === [] && $works($other) && isset($refresh($other)['access_token']), 'Replay stays within the connection');
 
+// A refresh cleans up too, and removing the used access token keeps the time of the last use.
+$quiet = $connect(10, 'mcp:read');
+$stale = $rows()->where('digest', hash('sha256', $quiet['access_token']));
+$usedAt = time() - 32 * 86400;
+(clone $stale)->update(['last_used_at' => $usedAt, 'expires_at' => time() - 31 * 86400]);
+$refresh($quiet);
+verify(!(clone $stale)->exists(), 'A refresh removes long expired rows');
+verify((int)$connections->forUser(10)[0]['last_used_at'] === $usedAt, 'The last use survives the clean-up');
+
 $apps->setEnabled('chatgpt', false);
 $list = $connections->forUser(8);
 verify(count($list) === 1 && $list[0]['app_name'] === 'ChatGPT', 'A connection of a disabled application can still be seen');
