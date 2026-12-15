@@ -6,6 +6,7 @@ namespace EvolutionCMS\eOpenAuthServer;
 
 use EvolutionCMS\Middleware\SessionProxy;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,5 +32,13 @@ final class eOpenAuthServerServiceProvider extends ServiceProvider
         Route::post('/oauth/token', [Controller::class, 'token']);
         Route::post('/oauth/revoke', [Controller::class, 'revoke']);
         Route::post('/oauth/register', [Controller::class, 'register']);
+        // The first page after the login. It only loads at the top level and behind the manager's own access checks.
+        Event::listen('evolution.OnManagerPreFrameLoader', function (): void {
+            $url = SignInReturn::take($this->app->make(Issuer::class)->origin());
+            if ($url !== null) {
+                header('Location: ' . $url, true, 302);
+                exit;
+            }
+        });
     }
 }
