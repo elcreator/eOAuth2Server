@@ -74,6 +74,15 @@ final class ClientStore
         return ['client_id' => $id, 'client_secret' => $secret, 'created_at' => $now];
     }
 
+    /** Protects a client from purgeUnused() before its first code is issued. False if it is already gone. */
+    public function keep(string $id): bool
+    {
+        $query = DB::table(self::TABLE)->useWritePdo()->where('id_hash', hash('sha256', $id));
+        (clone $query)->where('kind', 'dcr')->update(['expires_at' => null]);
+
+        return $query->exists();
+    }
+
     public function markUsed(string $id): void
     {
         $query = DB::table(self::TABLE)->where('id_hash', hash('sha256', $id));

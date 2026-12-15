@@ -143,6 +143,9 @@ final class Controller
                 return $this->page(['error' => 'A chosen permission is not available to your account. Reload the request to continue.'], 400);
             }
             if ($chosen !== []) {
+                if (!$this->clients->keep($clientId)) {
+                    return $this->page(['error' => 'The client or callback URL is not registered.'], 400);
+                }
                 $code = $this->credentials->code([
                     'client_id' => $clientId,
                     'user_id' => $userId,
