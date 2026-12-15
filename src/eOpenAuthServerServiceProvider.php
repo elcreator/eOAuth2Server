@@ -32,9 +32,9 @@ final class eOpenAuthServerServiceProvider extends ServiceProvider
         Route::post('/oauth/token', [Controller::class, 'token']);
         Route::post('/oauth/revoke', [Controller::class, 'revoke']);
         Route::post('/oauth/register', [Controller::class, 'register']);
-        // The first page after the login. It only loads at the top level and behind the manager's own access checks.
-        Event::listen('evolution.OnManagerPreFrameLoader', function (): void {
-            $url = SignInReturn::take($this->app->make(Issuer::class)->origin());
+        // The manager's start page, which the login opens. Its tree uses the same event, but always names an action.
+        Event::listen('evolution.OnManagerPreFrameLoader', function (array $params): void {
+            $url = ($params['action'] ?? null) === null ? SignInReturn::take($this->app->make(Issuer::class)->origin()) : null;
             if ($url !== null) {
                 header('Location: ' . $url, true, 302);
                 exit;

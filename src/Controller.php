@@ -103,10 +103,11 @@ final class Controller
             return $this->callback($redirect, $issuer, $state, ['error' => 'invalid_scope']);
         }
 
+        $signIn = ($request->request->all()['decision'] ?? null) === 'sign_in';
         $userId = !empty($_SESSION['mgrValidated']) ? (int)($_SESSION['mgrInternalKey'] ?? 0) : 0;
         if ($userId < 1) {
             $manager = defined('EVO_MANAGER_URL') ? EVO_MANAGER_URL : '/manager/';
-            if (($request->request->all()['decision'] ?? null) === 'sign_in') {
+            if ($signIn) {
                 SignInReturn::remember($rawQuery);
 
                 return $this->redirect($manager);
@@ -125,7 +126,8 @@ final class Controller
         $session = $request->session();
         $checked = $resource['defaultScopes'];
         $empty = false;
-        if ($request->isMethod('POST')) {
+        // A sign-in button pressed after signing in elsewhere simply opens the approval.
+        if ($request->isMethod('POST') && !$signIn) {
             $form = $request->request->all();
             $pending = $session->pull('eoas.consent.' . $consentKey);
             $nonce = $form['nonce'] ?? null;

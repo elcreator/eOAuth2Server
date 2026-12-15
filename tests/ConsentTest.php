@@ -229,6 +229,9 @@ verify(SignInReturn::take($origin) === null, 'Expired request');
 SignInReturn::remember('a=b');
 $send('GET');
 verify(SignInReturn::take($origin) === null, 'Reaching the page ends the wait');
+$before = $codes();
+$page = $send('POST', [], ['decision' => 'sign_in', 'scopes' => ['mcp:read']]);
+verify($page->getStatusCode() === 200 && count($boxes($page)) === 3 && $codes() === $before, 'Signed in elsewhere before pressing the button');
 $signIn(0);
 verify($send('POST', ['redirect_uri' => 'https://evil.example.test/cb'], ['decision' => 'sign_in'])->getStatusCode() === 400 && $_SESSION === [],
     'An invalid request is not remembered');
