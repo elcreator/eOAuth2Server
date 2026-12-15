@@ -31,6 +31,9 @@ final class ManualClients
             throw new InvalidInput('user', 'invalid');
         }
         $app = $this->apps->find($appKey) ?? throw new InvalidInput('app', 'unknown');
+        if (!in_array('manual', $app['registration'], true)) {
+            throw new InvalidInput('app', 'registration');
+        }
         $name = trim($name);
         if (!preg_match('~^\P{C}{0,100}$~Du', $name)) {
             throw new InvalidInput('name', 'invalid');
