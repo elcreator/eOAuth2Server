@@ -51,6 +51,7 @@ $mine = $manuals->createForUser(7, 'gemini', [], 'Office');
 $spare = $manuals->createForUser(7, 'gemini');
 $other = $manuals->createForUser(8, 'gemini', [], 'Other');
 rejects(fn() => $manuals->createForUser(0, 'gemini'), 'user: invalid', 'Client without an owner');
+rejects(fn() => $manuals->createForUser(7, 'chatgpt'), 'app: registration', 'An application that registers itself gets no manual client');
 rejects(fn() => $manuals->createForUser(7, 'gemini', array_fill(0, 21, $uri)), 'redirect_uris: count', 'Too many callbacks');
 $ids = static fn(array $list): array => array_column($list, 'client_id');
 verify(count($manuals->forUser(7)) === 2 && $ids($manuals->forUser(8)) === [$other['client_id']] && $manuals->forUser(9) === [], 'Own clients only');
