@@ -5,9 +5,18 @@ The Evolution CMS package is `evolution-cms/eopenauthserver`.
 
 OAuth authorization for Evolution CMS resources. An OAuth client can open a browser sign-in, request permission to access a resource, and make calls with the signed-in manager's permissions. eMCP is the first consumer.
 
-This implementation supports predefined clients, Authorization Code with S256 PKCE, refresh rotation and revocation. It uses opaque credentials with SHA-256 digests stored in the site's database.
+This implementation supports predefined clients, dynamic client registration for allowlisted applications, Authorization Code with S256 PKCE, refresh rotation and revocation. It uses opaque credentials with SHA-256 digests stored in the site's database.
 
-On MySQL and MariaDB the credentials table requires InnoDB. The migration explicitly selects it, and OAuth operations stop if the table uses another engine. If a pre-release installation already has a credentials table on another engine, ask the database administrator to convert it to InnoDB before rerunning the migration.
+On MySQL and MariaDB the tables require InnoDB. The migrations explicitly select it, and OAuth operations stop if the credentials table uses another engine. If a pre-release installation already has a table on another engine, ask the database administrator to convert it to InnoDB before rerunning the migration.
+
+## Applications and dynamic registration
+
+A chat can register itself at `POST /oauth/register` ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)) when all its callback URLs belong to one enabled application. ChatGPT, Claude, Google Gemini, Perplexity, Grok, Microsoft Copilot, GitHub Copilot (VS Code) and Mistral Le Chat are built in and enabled by default. Any other callback is refused.
+
+- Callbacks are compared byte for byte. Some applications allow one variable segment at the end of the path, but a client can only use the exact callbacks it registered.
+- Disabling an application stops its clients at once: new sign-ins, refreshes and issued access tokens are refused until it is enabled again.
+- Registered secrets are stored as password hashes. Clients that never complete a sign-in expire after 24 hours. Registration is limited to 20 requests an hour from one address.
+- Clients from the site configuration take priority and do not depend on the application list.
 
 ## Connect ChatGPT Web
 
@@ -47,7 +56,7 @@ The MCP manager must have the site's eMCP permission. Remote writes require `mcp
 
 Point `EMCP_SOURCE` at the eMCP OAuth checkout. Run `docker.exe compose -f docker/compose.yaml up --build -d` from this repository and wait for Evo to finish the initial install. The demo manager is available at `http://127.0.0.1:8399/manager/`. Run `python docker/smoke.py` to exercise login, consent, discovery, PKCE, MCP calls, scope enforcement, refresh rotation and replay rejection.
 
-Run the credential unit test with `EVO_CORE_AUTOLOAD` pointing at the demo installation's Composer autoloader and execute `php tests/CredentialsTest.php`.
+Run the unit tests with `EVO_CORE_AUTOLOAD` pointing at the demo installation's Composer autoloader: execute `composer test`, or a single file such as `php tests/CredentialsTest.php`.
 
 The OAuth integration workflow tests the checked-out OAuth server against fixed Evo and eMCP commits on MySQL 8.0, MySQL 8.4, and MariaDB 10.11. To reproduce a database run, check out the eMCP commit specified in the workflow, set `EMCP_SOURCE` to that checkout and set `EOAS_TEST_DB_IMAGE` (for example, `mysql:8.4`). For MariaDB, also set `EOAS_TEST_DB_DRIVER=mariadb`. Use a fresh Compose project for each database.
 

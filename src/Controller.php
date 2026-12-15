@@ -16,19 +16,21 @@ final class Controller
         private readonly ResourceRegistry $resources,
         private readonly ClientRegistry $clients,
         private readonly Credentials $credentials,
+        private readonly ClientRegistration $registration,
     ) {
     }
 
     public function metadata(Request $request): JsonResponse
     {
         $issuer = $this->checkIssuer($request);
-        $methods = ['none', 'client_secret_basic', 'client_secret_post'];
+        $methods = ClientRegistry::AUTH_METHODS;
 
         return $this->discovery([
             'issuer' => $issuer,
             'authorization_endpoint' => $issuer . '/oauth/authorize',
             'token_endpoint' => $issuer . '/oauth/token',
             'revocation_endpoint' => $issuer . '/oauth/revoke',
+            'registration_endpoint' => $issuer . '/oauth/register',
             'response_types_supported' => ['code'],
             'response_modes_supported' => ['query'],
             'grant_types_supported' => ['authorization_code', 'refresh_token'],
@@ -152,10 +154,30 @@ final class Controller
                 throw new OAuthError('invalid_request');
             }
 
-            return $this->json($this->credentials->exchange(
+            $tokens = $this->credentials->exchange(
                 $kind, $secret, $client, $this->field($params, 'resource', 2048),
                 $this->field($params, 'redirect_uri', 2000), $this->field($params, 'code_verifier', 128),
-            ));
+            );
+            if ($kind === 'code') {
+                $this->clients->markUsed($client);
+            }
+
+            return $this->json($tokens);
+        } catch (OAuthError $error) {
+            return $this->oauthError($error);
+        }
+    }
+
+    public function register(Request $request): JsonResponse
+    {
+        $this->checkIssuer($request);
+        try {
+            $this->limit($request, 'register', 20, 3600);
+            if ($request->getContentTypeFormat() !== 'json') {
+                throw new OAuthError('invalid_client_metadata');
+            }
+
+            return $this->json($this->registration->register($request->getContent()), 201);
         } catch (OAuthError $error) {
             return $this->oauthError($error);
         }
@@ -183,11 +205,7 @@ final class Controller
         if ($request->getContentTypeFormat() !== 'form') {
             throw new OAuthError('invalid_request');
         }
-        $key = 'eoas.token.' . hash('sha256', (string)$request->server->get('REMOTE_ADDR'));
-        if (RateLimiter::tooManyAttempts($key, 120)) {
-            throw new OAuthError('temporarily_unavailable', 429);
-        }
-        RateLimiter::hit($key, 60);
+        $this->limit($request, 'token', 120, 60);
 
         $params = $request->request->all();
         $id = $this->field($params, 'client_id', 191);
@@ -215,6 +233,15 @@ final class Controller
         }
 
         return $id;
+    }
+
+    private function limit(Request $request, string $action, int $attempts, int $seconds): void
+    {
+        $key = "eoas.$action." . hash('sha256', (string)$request->server->get('REMOTE_ADDR'));
+        if (RateLimiter::tooManyAttempts($key, $attempts)) {
+            throw new OAuthError('temporarily_unavailable', 429);
+        }
+        RateLimiter::hit($key, $seconds);
     }
 
     private function field(array $params, string $key, int $maxLength): ?string
