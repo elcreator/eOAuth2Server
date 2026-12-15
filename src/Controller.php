@@ -89,7 +89,7 @@ final class Controller
             ? substr($resourceUri, strlen($issuer)) : '';
         $resource = $this->resources->find($path);
         $challenge = $this->field($params, 'code_challenge', 43);
-        $rawQuery = (string)$request->server->get('QUERY_STRING', '');
+        $rawQuery = self::rawQuery($request);
         if ($resource === null || $this->repeatedResource($rawQuery)) {
             return $this->callback($redirect, $issuer, $state, ['error' => 'invalid_target']);
         }
@@ -301,6 +301,14 @@ final class Controller
     private function canonicalResource(?string $uri): ?string
     {
         return $uri !== null && preg_match('~^https?://[^/]+/.*[^/]/$~D', $uri) ? substr($uri, 0, -1) : $uri;
+    }
+
+    /** Evo escapes QUERY_STRING for HTML, and its rewrite rule puts the route first as "q". */
+    private static function rawQuery(Request $request): string
+    {
+        $query = htmlspecialchars_decode((string)$request->server->get('QUERY_STRING', ''), ENT_QUOTES);
+
+        return preg_replace('~^q=oauth/authorize/?(?:&|$)~D', '', $query);
     }
 
     private function repeatedResource(string $encoded): bool
