@@ -68,13 +68,10 @@
             <summary>{{ __('eOpenAuthServer::global.access.status.rules') }}</summary>
             <p>{{ __('eOpenAuthServer::global.access.status.rules_intro') }}</p>
             <p>{{ __('eOpenAuthServer::global.access.status.rules_apache') }}</p>
-<pre>RewriteRule ^\.well-known/oauth-authorization-server$ index.php [L,QSA]
+<pre>RewriteRule ^\.well-known/oauth-authorization-server/?$ index.php [L,QSA]
 RewriteRule ^\.well-known/oauth-protected-resource(?:/.*)?$ index.php [L,QSA]</pre>
             <p>{{ __('eOpenAuthServer::global.access.status.rules_nginx') }}</p>
-<pre>location = /.well-known/oauth-authorization-server {
-    rewrite ^ /index.php last;
-}
-location ^~ /.well-known/oauth-protected-resource/ {
+<pre>location ^~ /.well-known/oauth- {
     rewrite ^ /index.php last;
 }</pre>
         </details>

@@ -84,12 +84,12 @@ final class Controller
         }
 
         $state = $this->field($params, 'state', 2048);
-        $resourceUri = $this->field($params, 'resource', 2048);
+        $resourceUri = $this->canonicalResource($this->field($params, 'resource', 2048));
         $path = $resourceUri !== null && str_starts_with($resourceUri, $issuer . '/')
             ? substr($resourceUri, strlen($issuer)) : '';
         $resource = $this->resources->find($path);
         $challenge = $this->field($params, 'code_challenge', 43);
-        $rawQuery = (string)$request->server->get('QUERY_STRING', '');
+        $rawQuery = self::rawQuery($request);
         if ($resource === null || $this->repeatedResource($rawQuery)) {
             return $this->callback($redirect, $issuer, $state, ['error' => 'invalid_target']);
         }
@@ -202,7 +202,7 @@ final class Controller
             }
 
             $tokens = $this->credentials->exchange(
-                $kind, $secret, $client, $this->field($params, 'resource', 2048),
+                $kind, $secret, $client, $this->canonicalResource($this->field($params, 'resource', 2048)),
                 $this->field($params, 'redirect_uri', 2000), $this->field($params, 'code_verifier', 128), $owner,
             );
             if ($kind === 'code') {
@@ -298,6 +298,20 @@ final class Controller
         $value = $params[$key] ?? null;
 
         return is_string($value) && $value !== '' && strlen($value) <= $maxLength ? $value : null;
+    }
+
+    /** A site that ends its addresses with a slash makes clients send one; the metadata names the address without it. */
+    private function canonicalResource(?string $uri): ?string
+    {
+        return $uri !== null && preg_match('~^https?://[^/]+/.*[^/]/$~D', $uri) ? substr($uri, 0, -1) : $uri;
+    }
+
+    /** Not QUERY_STRING: Evo escapes it for HTML, and its nginx rule repeats every parameter in it. */
+    private static function rawQuery(Request $request): string
+    {
+        $query = explode('?', (string)$request->server->get('REQUEST_URI', ''), 2)[1] ?? '';
+
+        return preg_replace('~^q=oauth/authorize/?(?:&|$)~D', '', $query);
     }
 
     private function repeatedResource(string $encoded): bool
