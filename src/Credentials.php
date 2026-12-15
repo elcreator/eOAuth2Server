@@ -14,6 +14,10 @@ final class Credentials
     private const KEEP_EXPIRED = 30 * 86400;
     private const PURGE_BATCH = 500;
 
+    public function __construct(private readonly ClientRegistry $clients = new ClientRegistry())
+    {
+    }
+
     public function code(array $grant, string $redirect, string $challenge): string
     {
         self::requireTransactionalStorage();
@@ -80,6 +84,7 @@ final class Credentials
         return $result;
     }
 
+    /** Null also while the client is unknown or its application is disabled. */
     public function access(string $secret, string $resource): ?object
     {
         self::requireTransactionalStorage();
@@ -87,7 +92,7 @@ final class Credentials
         $row = DB::table(self::TABLE)->useWritePdo()->where('digest', hash('sha256', $secret))->where('kind', 'access')
             ->whereNull('revoked_at')->where('expires_at', '>', time())->first();
 
-        if ($row === null || $row->resource !== $resource) {
+        if ($row === null || $row->resource !== $resource || $this->clients->find($row->client_id) === null) {
             return null;
         }
         $this->touch($row);
