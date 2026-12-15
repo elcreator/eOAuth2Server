@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 use EvolutionCMS\eOpenAuthServer\Credentials;
 use EvolutionCMS\eOpenAuthServer\OAuthError;
+use Illuminate\Config\Repository as Config;
+use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager;
 use Illuminate\Support\Facades\Facade;
 
 require getenv('EVO_CORE_AUTOLOAD') ?: dirname(__DIR__) . '/vendor/autoload.php';
-require_once dirname(__DIR__) . '/src/Credentials.php';
-require_once dirname(__DIR__) . '/src/OAuthError.php';
+foreach (['Credentials', 'OAuthError', 'AppCatalog', 'ClientStore', 'ClientRegistry'] as $class) {
+    require_once dirname(__DIR__) . "/src/$class.php";
+}
+
+/** Declared before Evo's own helper, so config() uses the test container. */
+function evo(): Container
+{
+    return Container::getInstance();
+}
 
 $mysql = getenv('EOAS_TEST_DB_HOST') !== false;
 $database = new Manager();
@@ -29,6 +38,14 @@ $container = $database->getContainer();
 $container->instance('db', $database->getDatabaseManager());
 $container->bind('db.schema', static fn() => $database->getConnection()->getSchemaBuilder());
 Facade::setFacadeApplication($container);
+Container::setInstance($container);
+$settings = new Config(['database' => $container['config']['database'] ?? []]);
+foreach (['database.fetch', 'database.default', 'database.connections'] as $key) {
+    $settings->set($key, $container['config'][$key]);
+}
+$configured = ['test' => ['name' => 'Test', 'redirect_uris' => ['https://example.test/callback']]];
+$settings->set('cms.settings.eOpenAuthServer.clients', $configured);
+$container->instance('config', $settings);
 $migration = require dirname(__DIR__) . '/database/migrations/2026_12_09_000001_create_eoas_credentials.php';
 $engineMigration = require dirname(__DIR__) . '/database/migrations/2026_12_09_000002_verify_eoas_credentials_engine.php';
 register_shutdown_function(static fn() => $migration->down());
@@ -76,6 +93,10 @@ rejects(fn() => $creds->exchange('code', $code, 'test', $resource, $redirect . '
 $tokens = $creds->exchange('code', $code, 'test', $resource, $redirect, $verifier);
 verify((int)$creds->access($tokens['access_token'], $resource)->user_id === 7, 'Access token identifies manager');
 verify($creds->access($tokens['access_token'], $resource . '/other') === null, 'Audience isolation');
+$settings->set('cms.settings.eOpenAuthServer.clients', ['test' => []]);
+verify($creds->access($tokens['access_token'], $resource) === null, 'A token stops with its client');
+$settings->set('cms.settings.eOpenAuthServer.clients', $configured);
+verify($creds->access($tokens['access_token'], $resource) !== null, 'and works again with it');
 foreach ([strtoupper($resource), $resource . ' ', str_replace('content', 'cóntent', $resource)] as $variant) {
     if ($mysql) {
         verify($connection->table('eoas_credentials')->where('resource', $variant)->exists(), 'Fixture uses a collation that equates the variant');
