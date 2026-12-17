@@ -30,5 +30,6 @@ final class eOpenAuthServerServiceProvider extends ServiceProvider
             ->middleware([StartSession::class, SessionProxy::class]);
         Route::post('/oauth/token', [Controller::class, 'token']);
         Route::post('/oauth/revoke', [Controller::class, 'revoke']);
+        Route::post('/oauth/register', [Controller::class, 'register']);
     }
 }

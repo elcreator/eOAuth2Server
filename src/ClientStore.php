@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EvolutionCMS\eOpenAuthServer;
+
+use Illuminate\Support\Facades\DB;
+
+/** Clients kept in the database. Secrets are stored only as password hashes. */
+final class ClientStore
+{
+    public const TABLE = 'eoas_clients';
+
+    private const UNUSED_TTL = 86400;
+
+    public function find(string $id): ?array
+    {
+        $row = DB::table(self::TABLE)->useWritePdo()->where('id_hash', hash('sha256', $id))->first();
+        if ($row === null || $row->client_id !== $id || ($row->kind === 'dcr' && $row->expires_at !== null && $row->expires_at <= time())) {
+            return null;
+        }
+
+        return [
+            'app_key' => $row->app_key,
+            'kind' => $row->kind,
+            'client_name' => $row->name,
+            'redirect_uris' => json_decode($row->redirect_uris, true),
+            'auth_methods' => json_decode($row->auth_methods, true),
+            'secret_hash' => $row->secret_hash,
+        ];
+    }
+
+    /** Returns the only copy of the secret, or null for a public client. */
+    public function create(string $kind, string $appKey, string $name, array $redirectUris, array $methods): array
+    {
+        Credentials::requireTransactionalStorage(self::TABLE);
+        $now = time();
+        $id = $kind . '-' . bin2hex(random_bytes(16));
+        // 64 characters stay below bcrypt's 72-byte limit.
+        $secret = $methods === ['none'] ? null : bin2hex(random_bytes(32));
+        DB::table(self::TABLE)->insert([
+            'id_hash' => hash('sha256', $id),
+            'client_id' => $id,
+            'app_key' => $appKey,
+            'kind' => $kind,
+            'name' => $name,
+            'redirect_uris' => json_encode($redirectUris, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+            'auth_methods' => json_encode($methods, JSON_THROW_ON_ERROR),
+            'secret_hash' => $secret === null ? null : password_hash($secret, PASSWORD_DEFAULT),
+            'created_at' => $now,
+            'expires_at' => $kind === 'dcr' ? $now + self::UNUSED_TTL : null,
+        ]);
+
+        return ['client_id' => $id, 'client_secret' => $secret, 'created_at' => $now];
+    }
+
+    /** Keeps an unused client from expiring before its code does. False if it is already gone. */
+    public function keep(string $id): bool
+    {
+        $query = DB::table(self::TABLE)->useWritePdo()->where('id_hash', hash('sha256', $id));
+        $until = time() + 900;
+        (clone $query)->where('kind', 'dcr')->where('expires_at', '<', $until)->update(['expires_at' => $until]);
+
+        return $query->exists();
+    }
+
+    public function markUsed(string $id): void
+    {
+        $query = DB::table(self::TABLE)->where('id_hash', hash('sha256', $id));
+        (clone $query)->where('kind', 'dcr')->update(['last_used_at' => time(), 'expires_at' => null]);
+        $query->where('kind', '<>', 'dcr')->update(['last_used_at' => time()]);
+    }
+
+    public function purgeUnused(): void
+    {
+        DB::table(self::TABLE)->where('kind', 'dcr')->whereNull('last_used_at')->where('expires_at', '<=', time())->delete();
+    }
+}

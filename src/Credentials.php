@@ -10,6 +10,10 @@ final class Credentials
 {
     private const TABLE = 'eoas_credentials';
 
+    public function __construct(private readonly ClientRegistry $clients = new ClientRegistry())
+    {
+    }
+
     public function code(array $grant, string $redirect, string $challenge): string
     {
         self::requireTransactionalStorage();
@@ -69,6 +73,7 @@ final class Credentials
         return $result ?? throw new OAuthError('invalid_grant');
     }
 
+    /** Null also while the client is unknown or its application is disabled. */
     public function access(string $secret, string $resource): ?object
     {
         self::requireTransactionalStorage();
@@ -76,7 +81,7 @@ final class Credentials
         $row = DB::table(self::TABLE)->useWritePdo()->where('digest', hash('sha256', $secret))->where('kind', 'access')
             ->whereNull('revoked_at')->where('expires_at', '>', time())->first();
 
-        return $row !== null && $row->resource === $resource ? $row : null;
+        return $row !== null && $row->resource === $resource && $this->clients->find($row->client_id) !== null ? $row : null;
     }
 
     public function revoke(string $secret, string $client): void
@@ -101,23 +106,25 @@ final class Credentials
             && hash_equals($challenge, rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
     }
 
-    public static function requireTransactionalStorage(): void
+    public static function requireTransactionalStorage(string ...$tables): void
     {
         $connection = DB::connection();
         if (!in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)) {
             return;
         }
 
-        $name = $connection->getTablePrefix() . self::TABLE;
-        $table = $connection->selectOne(
-            'SELECT ENGINE AS engine FROM information_schema.TABLES
-             WHERE BINARY TABLE_SCHEMA = BINARY DATABASE()
-               AND BINARY TABLE_NAME = BINARY IF(@@lower_case_table_names = 0, ?, LOWER(?))',
-            [$name, $name],
-            false,
-        );
-        if (strcasecmp($table->engine ?? '', 'InnoDB') !== 0) {
-            throw new \RuntimeException('OAuth requires the credentials table to exist and use InnoDB.');
+        foreach ($tables ?: [self::TABLE] as $required) {
+            $name = $connection->getTablePrefix() . $required;
+            $table = $connection->selectOne(
+                'SELECT ENGINE AS engine FROM information_schema.TABLES
+                 WHERE BINARY TABLE_SCHEMA = BINARY DATABASE()
+                   AND BINARY TABLE_NAME = BINARY IF(@@lower_case_table_names = 0, ?, LOWER(?))',
+                [$name, $name],
+                false,
+            );
+            if (strcasecmp($table->engine ?? '', 'InnoDB') !== 0) {
+                throw new \RuntimeException("OAuth requires the $required table to exist and use InnoDB.");
+            }
         }
     }
 

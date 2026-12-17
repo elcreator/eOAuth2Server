@@ -10,7 +10,14 @@
   "autoload": {
     "psr-4": { "EvolutionCMS\\eOpenAuthServer\\": "src/" }
   },
-  "scripts": { "test": "php tests/CredentialsTest.php" },
+  "scripts": {
+    "test": [
+      "php tests/AppCatalogTest.php",
+      "php tests/ClientRegistrationTest.php",
+      "php tests/ClientRegistryTest.php",
+      "php tests/CredentialsTest.php"
+    ]
+  },
   "extra": {
     "laravel": { "providers": ["EvolutionCMS\\eOpenAuthServer\\eOpenAuthServerServiceProvider"] }
   }
