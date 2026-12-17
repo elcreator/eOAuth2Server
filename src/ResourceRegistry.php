@@ -9,6 +9,12 @@ use LogicException;
 
 final class ResourceRegistry
 {
+    /**
+     * The approval page lets the manager tick each scope, defaults preselected. A resource may then
+     * offer scopes it would not grant by default; older versions grant every requested scope.
+     */
+    public const CHOOSES_SCOPES = true;
+
     private array $resources = [];
 
     public function register(string $path, string $name, array $scopes, array $defaultScopes, Closure $allowedScopes): void

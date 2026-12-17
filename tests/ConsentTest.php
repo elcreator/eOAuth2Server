@@ -239,4 +239,7 @@ if (($argv[1] ?? '') !== '') {
     file_put_contents($argv[1] . '/signin.html', $send('GET')->getContent());
 }
 
+// Resources read this to decide whether they may offer more than their defaults.
+verify(ResourceRegistry::CHOOSES_SCOPES === true, 'The registry announces the permission choice');
+
 echo "Consent tests passed\n";

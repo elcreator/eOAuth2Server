@@ -47,6 +47,7 @@ The approval page shows every permission that the signed-in manager can grant fo
 - After signing in to the manager, the browser returns to the approval page. Only the query of a checked request is kept in the session, for 10 minutes, so the return address is always the site's own approval page.
 - Each approval is a separate connection of one manager. Other managers, and other chats of the same manager, keep their own permissions and tokens.
 - Credentials are removed 30 days after they expire.
+- `ResourceRegistry::CHOOSES_SCOPES` says that the page works this way. A resource can check it before it offers scopes beyond its defaults: versions without it grant every requested scope that the manager may grant.
 
 Other packages can list and end connections:
 
