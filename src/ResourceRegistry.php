@@ -6,6 +6,7 @@ namespace EvolutionCMS\eOpenAuthServer;
 
 use Closure;
 use LogicException;
+use Stringable;
 
 final class ResourceRegistry
 {
@@ -16,6 +17,8 @@ final class ResourceRegistry
     public const CHOOSES_SCOPES = true;
 
     private array $resources = [];
+
+    private array $pages = [];
 
     public function register(string $path, string $name, array $scopes, array $defaultScopes, Closure $allowedScopes): void
     {
@@ -28,6 +31,33 @@ final class ResourceRegistry
         }
 
         $this->resources[$path] = compact('name', 'scopes', 'defaultScopes', 'allowedScopes');
+    }
+
+    /**
+     * A manager page of the package that offers resources, linked from the "OAuth access" page so that
+     * the manager can go back to it. Label and URL are read when the page is shown (a Stringable may
+     * translate itself then); $visible, if given, decides for the manager who opens it.
+     */
+    public function addPage(string|Stringable $label, string|Stringable $url, ?Closure $visible = null): void
+    {
+        $this->pages[] = compact('label', 'url', 'visible');
+    }
+
+    /**
+     * The pages the current manager may open.
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    public function pages(): array
+    {
+        $pages = [];
+        foreach ($this->pages as $page) {
+            if ($page['visible'] === null || ($page['visible'])()) {
+                $pages[] = ['label' => (string)$page['label'], 'url' => (string)$page['url']];
+            }
+        }
+
+        return array_values(array_filter($pages, static fn(array $page): bool => $page['label'] !== '' && $page['url'] !== ''));
     }
 
     /** Every resource by path. */

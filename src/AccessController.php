@@ -132,6 +132,7 @@ final class AccessController
             'address' => $request->getSchemeAndHttpHost(),
             'checks' => $checks,
             'addresses' => $addresses,
+            'pages' => $this->resources->pages(),
             'apps' => $this->apps->all(),
             'clients' => $this->clientsWithOwners(),
             'input' => $input + ['name' => '', 'callbacks' => '', 'cimd_hosts' => ''],

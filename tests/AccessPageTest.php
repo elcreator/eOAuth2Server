@@ -65,6 +65,17 @@ verify($routes === ['index' => 'GET', 'save' => 'POST', 'add' => 'POST/apps', 'r
 
 $origin = 'https://site.example.test';
 app(ResourceRegistry::class)->register('/mcp/content', 'Site <content>', ['mcp:read' => 'Read'], ['mcp:read'], static fn(): array => []);
+$label = new class implements Stringable {
+    public string $text = 'MCP tokens';
+
+    public function __toString(): string
+    {
+        return $this->text;
+    }
+};
+app(ResourceRegistry::class)->addPage($label, 'https://site.test/manager/emcp/tokens?a=1&b=2');
+app(ResourceRegistry::class)->addPage('Hidden <page>', 'https://site.test/manager/hidden', static fn(): bool => false);
+app(ResourceRegistry::class)->addPage('', 'https://site.test/manager/nameless');
 $controller = app(AccessController::class);
 $apps = new AppCatalog();
 $manuals = new ManualClients();
@@ -107,6 +118,10 @@ verify(str_contains($html, 'Office &lt;i&gt;') && str_contains($html, 'anna &lt;
     && !preg_match('~<i>|anna <b>|<content>~', $html), 'Values are escaped');
 verify(!str_contains($html, $client['client_secret']) && !str_contains($html, '$2y$'), 'No secrets on the page');
 verify(strpos($html, 'Addresses for chats') < strpos($html, '<h2>Status</h2>'), 'The address to copy comes first');
+verify(str_contains($html, '<a href="https://site.test/manager/emcp/tokens?a=1&amp;b=2">MCP tokens</a>'), 'A package links back to its own page');
+verify(!str_contains($html, 'Hidden') && !str_contains($html, 'nameless'), 'Pages the manager may not open, and pages without a label, are left out');
+$label->text = 'Токени MCP';
+verify(str_contains($send('index')->getContent(), '>Токени MCP</a>'), 'A label is read when the page is shown');
 verify(str_contains($html, '<button type="button" class="copy" data-copy="' . $origin . '/mcp/content" data-copied="Copied">Copy</button>'), 'An address is copied with one click');
 foreach (['https://chatgpt.com/connector/oauth/*', 'client metadata document', 'registers itself', 'client ID and secret', $origin . '/mcp/content',
     'data-check="' . $origin . '/.well-known/oauth-authorization-server"', 'data-check="' . $origin . '/.well-known/oauth-protected-resource/mcp/content"',

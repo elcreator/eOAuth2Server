@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ __('eOpenAuthServer::global.access.title') }}</title>
     <style>
-        :root { color-scheme: light; --bg: #f5f6f8; --card: #fff; --text: #1f2937; --muted: #5b6472; --line: #dfe3e8; --accent: #2563eb; --ok-bg: #ecfdf5; --ok-text: #065f46; --err-bg: #fef2f2; --err-text: #991b1b; --code-bg: #f3f4f6; --danger: #b91c1c; }
-        html.dark { color-scheme: dark; --bg: #1b1f27; --card: #232833; --text: #e5e7eb; --muted: #a3abb8; --line: #3b4453; --accent: #2f6fed; --ok-bg: #064e3b; --ok-text: #d1fae5; --err-bg: #7f1d1d; --err-text: #fee2e2; --code-bg: #111827; --danger: #f87171; }
+        :root { color-scheme: light; --bg: #f5f6f8; --card: #fff; --text: #1f2937; --muted: #5b6472; --line: #dfe3e8; --accent: #2563eb; --ok-bg: #ecfdf5; --ok-text: #065f46; --err-bg: #fef2f2; --err-text: #991b1b; --code-bg: #f3f4f6; --danger: #b91c1c; --link: oklch(62.5% 0.174 249); }
+        html.dark { color-scheme: dark; --bg: #1b1f27; --card: #232833; --text: #e5e7eb; --muted: #a3abb8; --line: #3b4453; --accent: #2f6fed; --ok-bg: #064e3b; --ok-text: #d1fae5; --err-bg: #7f1d1d; --err-text: #fee2e2; --code-bg: #111827; --danger: #f87171; --link: oklch(62.5% 0.174 249); }
         * { box-sizing: border-box; }
         body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
         main { max-width: 1100px; }
@@ -29,6 +29,8 @@
         [aria-invalid=true] { border-color: var(--danger) !important; } .error { color: var(--danger); }
         input[type=checkbox] { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
         button { margin-top: 12px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; padding: 8px 14px; background: var(--accent); color: #fff; cursor: pointer; }
+        a { color: var(--link); }
+        .pages { float: right; display: flex; gap: 14px; }
         button.copy { margin: 0 6px; padding: 2px 10px; font-weight: 500; } .address[data-copy] { cursor: copy; }
         button.delete { margin: 0; background: none; color: var(--danger); padding: 0; font-weight: 500; text-decoration: underline; }
         summary { cursor: pointer; font-weight: 600; } details p { margin-top: 10px; }
@@ -37,6 +39,13 @@
 </head>
 <body>
 <main>
+    @if ($pages !== [])
+        <nav class="pages">
+            @foreach ($pages as $page)
+                <a href="{{ $page['url'] }}">{{ $page['label'] }}</a>
+            @endforeach
+        </nav>
+    @endif
     <h1>{{ __('eOpenAuthServer::global.access.title') }}</h1>
     <p class="muted">{{ __('eOpenAuthServer::global.access.intro') }}</p>
     @if ($flash !== null)
