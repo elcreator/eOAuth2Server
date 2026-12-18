@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'Çatlar üçün ünvanlar',
-            'intro' => 'Ünvanı çatın konnektor parametrlərinə yapışdırın və OAuth seçin.',
+            'intro' => 'Ünvanı kopyalayın və çata yeni konnektor kimi yapışdırın: Claude-da Settings → Connectors → Add custom connector bölməsində, ChatGPT-də Settings → Apps & Connectors → Create bölməsində (developer rejimi aktiv olmaqla). Çat necə daxil olmağı soruşsa, OAuth seçin.',
+            'copy' => 'Kopyala',
+            'copied' => 'Kopyalandı',
             'empty' => 'Heç bir quraşdırılmış paket resurs təklif etmir.',
             'no_issuer' => 'Ünvanlar issuer təyin edildikdən sonra görünür.',
         ],

@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'Adresy pre chaty',
-            'intro' => 'Vložte adresu do nastavení konektora v chate a zvoľte OAuth.',
+            'intro' => 'Skopírujte adresu a vložte ju do chatu ako nový konektor: v Claude v Settings → Connectors → Add custom connector, v ChatGPT v Settings → Apps & Connectors → Create (so zapnutým režimom pre vývojárov). Ak sa chat opýta, ako sa prihlásiť, zvoľte OAuth.',
+            'copy' => 'Kopírovať',
+            'copied' => 'Skopírované',
             'empty' => 'Žiadny nainštalovaný balík neponúka zdroj.',
             'no_issuer' => 'Adresy sa zobrazia po nastavení issuera.',
         ],

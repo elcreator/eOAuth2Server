@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'Chattien osoitteet',
-            'intro' => 'Liitä osoite chatin liittimen asetuksiin ja valitse OAuth.',
+            'intro' => 'Kopioi osoite ja liitä se chattiin uutena liittimenä: Claudessa kohdassa Settings → Connectors → Add custom connector, ChatGPT:ssä kohdassa Settings → Apps & Connectors → Create (kehittäjätila päällä). Jos chat kysyy, miten kirjaudut sisään, valitse OAuth.',
+            'copy' => 'Kopioi',
+            'copied' => 'Kopioitu',
             'empty' => 'Mikään asennettu paketti ei tarjoa resurssia.',
             'no_issuer' => 'Osoitteet näkyvät, kun issuer on asetettu.',
         ],

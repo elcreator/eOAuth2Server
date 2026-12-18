@@ -106,6 +106,8 @@ verify(!str_contains($html, 'eOpenAuthServer::'), 'Every text exists');
 verify(str_contains($html, 'Office &lt;i&gt;') && str_contains($html, 'anna &lt;b&gt;') && str_contains($html, 'Site &lt;content&gt;')
     && !preg_match('~<i>|anna <b>|<content>~', $html), 'Values are escaped');
 verify(!str_contains($html, $client['client_secret']) && !str_contains($html, '$2y$'), 'No secrets on the page');
+verify(strpos($html, 'Addresses for chats') < strpos($html, '<h2>Status</h2>'), 'The address to copy comes first');
+verify(str_contains($html, '<button type="button" class="copy" data-copy="' . $origin . '/mcp/content" data-copied="Copied">Copy</button>'), 'An address is copied with one click');
 foreach (['https://chatgpt.com/connector/oauth/*', 'client metadata document', 'registers itself', 'client ID and secret', $origin . '/mcp/content',
     'data-check="' . $origin . '/.well-known/oauth-authorization-server"', 'data-check="' . $origin . '/.well-known/oauth-protected-resource/mcp/content"',
     'disconnects its connected managers at once', 'location ^~ /.well-known/oauth- {', 'RewriteRule ^\.well-known/oauth-authorization-server/?$', 'RewriteRule ^\.well-known/oauth-protected-resource'] as $text) {

@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'Adressen voor chats',
-            'intro' => 'Plak een adres in de connectorinstellingen van de chat en kies OAuth.',
+            'intro' => 'Kopieer het adres en plak het in de chat als nieuwe connector: in Claude onder Settings → Connectors → Add custom connector, in ChatGPT onder Settings → Apps & Connectors → Create (met de ontwikkelaarsmodus aan). Als de chat vraagt hoe u wilt inloggen, kies dan OAuth.',
+            'copy' => 'Kopiëren',
+            'copied' => 'Gekopieerd',
             'empty' => 'Geen geïnstalleerd pakket biedt een bron aan.',
             'no_issuer' => 'De adressen verschijnen nadat de issuer is ingesteld.',
         ],

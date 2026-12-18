@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'チャット用アドレス',
-            'intro' => 'チャットのコネクター設定にアドレスを貼り付け、OAuth を選択してください。',
+            'intro' => 'アドレスをコピーし、新しいコネクターとしてチャットに貼り付けてください。Claude では Settings → Connectors → Add custom connector、ChatGPT では Settings → Apps & Connectors → Create（開発者モードをオンにした状態）で追加します。サインイン方法を尋ねられたら、OAuth を選択してください。',
+            'copy' => 'コピー',
+            'copied' => 'コピーしました',
             'empty' => 'リソースを提供するインストール済みパッケージはありません。',
             'no_issuer' => '発行者を設定するとアドレスが表示されます。',
         ],

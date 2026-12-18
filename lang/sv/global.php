@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'Adresser för chattar',
-            'intro' => 'Klistra in en adress i chattens kopplingsinställningar och välj OAuth.',
+            'intro' => 'Kopiera adressen och klistra in den i chatten som en ny koppling: i Claude under Settings → Connectors → Add custom connector, i ChatGPT under Settings → Apps & Connectors → Create (med utvecklarläget påslaget). Om chatten frågar hur du vill logga in väljer du OAuth.',
+            'copy' => 'Kopiera',
+            'copied' => 'Kopierad',
             'empty' => 'Inget installerat paket erbjuder någon resurs.',
             'no_issuer' => 'Adresserna visas när issuern har angetts.',
         ],

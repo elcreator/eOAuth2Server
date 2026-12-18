@@ -29,6 +29,7 @@
         [aria-invalid=true] { border-color: var(--danger) !important; } .error { color: var(--danger); }
         input[type=checkbox] { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
         button { margin-top: 12px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; padding: 8px 14px; background: var(--accent); color: #fff; cursor: pointer; }
+        button.copy { margin: 0 6px; padding: 2px 10px; font-weight: 500; } .address[data-copy] { cursor: copy; }
         button.delete { margin: 0; background: none; color: var(--danger); padding: 0; font-weight: 500; text-decoration: underline; }
         summary { cursor: pointer; font-weight: 600; } details p { margin-top: 10px; }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -41,6 +42,24 @@
     @if ($flash !== null)
         <div class="notice {{ $flash['error'] ? 'err' : 'ok' }}" role="status">{{ $flash['message'] }}</div>
     @endif
+
+    <section>
+        <h2>{{ __('eOpenAuthServer::global.access.resources.title') }}</h2>
+        @if ($addresses !== [])
+            <p class="muted">{{ __('eOpenAuthServer::global.access.resources.intro') }}</p>
+            <ul>
+                @foreach ($addresses as $uri => $name)
+                    <li>
+                        <code class="address" data-copy="{{ $uri }}" title="{{ __('eOpenAuthServer::global.access.resources.copy') }}">{{ $uri }}</code>
+                        <button type="button" class="copy" data-copy="{{ $uri }}" data-copied="{{ __('eOpenAuthServer::global.access.resources.copied') }}">{{ __('eOpenAuthServer::global.access.resources.copy') }}</button>
+                        <span class="muted">{{ $name }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        @else
+            <p class="muted">{{ __('eOpenAuthServer::global.access.resources.' . ($checks === [] ? 'no_issuer' : 'empty')) }}</p>
+        @endif
+    </section>
 
     <section>
         <h2>{{ __('eOpenAuthServer::global.access.status.title') }}</h2>
@@ -75,20 +94,6 @@ RewriteRule ^\.well-known/oauth-protected-resource(?:/.*)?$ index.php [L,QSA]</p
     rewrite ^ /index.php last;
 }</pre>
         </details>
-    </section>
-
-    <section>
-        <h2>{{ __('eOpenAuthServer::global.access.resources.title') }}</h2>
-        @if ($addresses !== [])
-            <p class="muted">{{ __('eOpenAuthServer::global.access.resources.intro') }}</p>
-            <ul>
-                @foreach ($addresses as $uri => $name)
-                    <li><code class="address">{{ $uri }}</code> <span class="muted">{{ $name }}</span></li>
-                @endforeach
-            </ul>
-        @else
-            <p class="muted">{{ __('eOpenAuthServer::global.access.resources.' . ($checks === [] ? 'no_issuer' : 'empty')) }}</p>
-        @endif
     </section>
 
     <section>
@@ -253,6 +258,20 @@ RewriteRule ^\.well-known/oauth-protected-resource(?:/.*)?$ index.php [L,QSA]</p
             document.getElementById('rules').open = true;
         }
     });
+    document.querySelectorAll('[data-copy]').forEach(element => element.addEventListener('click', async () => {
+        const button = element.closest('li').querySelector('button.copy');
+        try {
+            await navigator.clipboard.writeText(element.dataset.copy);
+        } catch {
+            // No clipboard access (plain http): select the address for Ctrl+C.
+            getSelection().selectAllChildren(element.closest('li').querySelector('.address'));
+            return;
+        }
+        const label = button.dataset.label ??= button.textContent;
+        button.textContent = button.dataset.copied;
+        clearTimeout(button.reset);
+        button.reset = setTimeout(() => button.textContent = label, 2000);
+    }));
     document.querySelector('[aria-invalid=true]')?.focus();
 </script>
 </body>

@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'Adresy dla czatów',
-            'intro' => 'Wklej adres w ustawieniach konektora czatu i wybierz OAuth.',
+            'intro' => 'Skopiuj adres i wklej go w czacie jako nowy konektor: w Claude w Settings → Connectors → Add custom connector, w ChatGPT w Settings → Apps & Connectors → Create (z włączonym trybem dewelopera). Jeśli czat zapyta, jak się zalogować, wybierz OAuth.',
+            'copy' => 'Kopiuj',
+            'copied' => 'Skopiowano',
             'empty' => 'Żaden zainstalowany pakiet nie udostępnia zasobu.',
             'no_issuer' => 'Adresy pojawią się po ustawieniu issuera.',
         ],

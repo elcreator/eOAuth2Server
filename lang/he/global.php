@@ -52,7 +52,9 @@ return [
         ],
         'resources' => [
             'title' => 'כתובות לצ׳אטים',
-            'intro' => 'הדביקו כתובת בהגדרות המחבר של הצ׳אט ובחרו OAuth.',
+            'intro' => 'העתיקו את הכתובת והדביקו אותה בצ׳אט כמחבר חדש: ב-Claude תחת Settings → Connectors → Add custom connector, ב-ChatGPT תחת Settings → Apps & Connectors → Create (כשמצב המפתחים מופעל). אם הצ׳אט שואל איך להתחבר, בחרו OAuth.',
+            'copy' => 'העתקה',
+            'copied' => 'הועתק',
             'empty' => 'אף חבילה מותקנת אינה מציעה משאב.',
             'no_issuer' => 'הכתובות יופיעו לאחר שה-issuer יוגדר.',
         ],
