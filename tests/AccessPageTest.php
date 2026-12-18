@@ -76,6 +76,10 @@ $label = new class implements Stringable {
 app(ResourceRegistry::class)->addPage($label, 'https://site.test/manager/emcp/tokens?a=1&b=2');
 app(ResourceRegistry::class)->addPage('Hidden <page>', 'https://site.test/manager/hidden', static fn(): bool => false);
 app(ResourceRegistry::class)->addPage('', 'https://site.test/manager/nameless');
+foreach (['javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,x', '//evil.test/x', 'manager/relative', ''] as $i => $url) {
+    app(ResourceRegistry::class)->addPage('Unsafe ' . $i, $url);
+}
+app(ResourceRegistry::class)->addPage('Site path', '/manager/emcp/settings');
 $controller = app(AccessController::class);
 $apps = new AppCatalog();
 $manuals = new ManualClients();
@@ -117,7 +121,12 @@ verify(!str_contains($html, 'eOpenAuthServer::'), 'Every text exists');
 verify(str_contains($html, 'Office &lt;i&gt;') && str_contains($html, 'anna &lt;b&gt;') && str_contains($html, 'Site &lt;content&gt;')
     && !preg_match('~<i>|anna <b>|<content>~', $html), 'Values are escaped');
 verify(!str_contains($html, $client['client_secret']) && !str_contains($html, '$2y$'), 'No secrets on the page');
-verify(strpos($html, 'Addresses for chats') < strpos($html, '<h2>Status</h2>'), 'The address to copy comes first');
+$chats = strpos($html, 'Addresses for chats');
+$status = strpos($html, '<h2>Status</h2>');
+verify($chats !== false && $status !== false && $chats < $status, 'The address to copy comes first');
+verify(!str_contains($html, 'Unsafe') && str_contains($html, '<a href="/manager/emcp/settings">Site path</a>'), 'Only web addresses and site paths are linked');
+verify(str_contains($html, 'navigator.clipboard.writeText(element.dataset.copy)') && str_contains($html, 'getSelection().selectAllChildren('),
+    'Copy writes the address, or selects it where the clipboard is not available');
 verify(str_contains($html, '<a href="https://site.test/manager/emcp/tokens?a=1&amp;b=2">MCP tokens</a>'), 'A package links back to its own page');
 verify(!str_contains($html, 'Hidden') && !str_contains($html, 'nameless'), 'Pages the manager may not open, and pages without a label, are left out');
 $label->text = 'Токени MCP';

@@ -57,7 +57,9 @@ final class ResourceRegistry
             }
         }
 
-        return array_values(array_filter($pages, static fn(array $page): bool => $page['label'] !== '' && $page['url'] !== ''));
+        // Only web addresses and paths of this site: a javascript: or data: URL would run in the manager on a click.
+        return array_values(array_filter($pages, static fn(array $page): bool => $page['label'] !== ''
+            && preg_match('~^(?:https?://[^/\s]|/(?!/))~i', $page['url']) === 1));
     }
 
     /** Every resource by path. */

@@ -48,7 +48,7 @@ The approval page shows every permission that the signed-in manager can grant fo
 - Each approval is a separate connection of one manager. Other managers, and other chats of the same manager, keep their own permissions and tokens.
 - Credentials are removed 30 days after they expire.
 - `ResourceRegistry::CHOOSES_SCOPES` says that the page works this way. A resource can check it before it offers scopes beyond its defaults: versions without it grant every requested scope that the manager may grant.
-- `ResourceRegistry::addPage($label, $url, $visible)` links a manager page of the package from the **OAuth access** page, so the manager can go back to it. Label and URL may be `Stringable` and are read when the page is shown; `$visible` (a closure) hides the link from managers who may not open that page.
+- `ResourceRegistry::addPage($label, $url, $visible)` links a manager page of the package from the **OAuth access** page, so the manager can go back to it. Label and URL may be `Stringable` and are read when the page is shown; `$visible` (a closure) hides the link from managers who may not open that page. Only `http(s)://` addresses and paths starting with `/` are linked.
 
 Other packages can list and end connections:
 
